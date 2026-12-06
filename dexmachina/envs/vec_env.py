@@ -12,8 +12,8 @@ from functools import cached_property
 from typing import Any, Protocol, cast
 
 import torch
-import vecenv_contract
 from vecenv_contract import AUTORESET_SAME_STEP
+from vecenv_contract import EndCauses as BaseEndCauses
 
 from dexmachina.envs.factory import make_env
 from dexmachina.envs.maniptrans_curr import ManipTransCurriculum
@@ -55,7 +55,7 @@ class EnvInternals(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class EndCauses(vecenv_contract.EndCauses):
+class EndCauses(BaseEndCauses):
     """Why each env's episode ended in one step: one bool tensor of shape (num_envs,) per cause.
 
     Causes overlap (an object can drop in the same step as the demo ends). Only envs that BaseEnv reset are True.
