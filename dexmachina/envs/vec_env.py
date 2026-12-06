@@ -8,11 +8,10 @@ the env does not overwrite on the next step.
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import cached_property
 from typing import Any, Protocol, cast
 
 import torch
-from vecenv_contract import AUTORESET_SAME_STEP
+from vecenv_contract import AUTORESET_SAME_STEP, BoxLike
 from vecenv_contract import EndCauses as BaseEndCauses
 
 from dexmachina.envs.factory import make_env
@@ -153,14 +152,14 @@ class DexMachinaVecEnv:
         vec_env.reward_overrides = dict(reward_overrides)
         return vec_env
 
-    @cached_property
-    def single_observation_space(self) -> Any:
+    @property
+    def single_observation_space(self) -> BoxLike:
         spaces = _gymnasium_spaces()
         clip = float(self.env.obs_clip)
         return spaces.Box(-clip, clip, (self.env.obs_dim,), dtype="float32")
 
-    @cached_property
-    def single_action_space(self) -> Any:
+    @property
+    def single_action_space(self) -> BoxLike:
         spaces = _gymnasium_spaces()
         clip = float(self.env.action_clip)
         return spaces.Box(-clip, clip, (self.env.action_dim,), dtype="float32")
