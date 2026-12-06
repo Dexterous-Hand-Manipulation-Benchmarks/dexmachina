@@ -12,13 +12,13 @@ from functools import cached_property
 from typing import Any, Protocol, cast
 
 import torch
+import vecenv_contract
+from vecenv_contract import AUTORESET_SAME_STEP
 
 from dexmachina.envs.factory import make_env
 from dexmachina.envs.maniptrans_curr import ManipTransCurriculum
 from dexmachina.envs.spec import EnvSpec
 
-# gymnasium.vector.AutoresetMode.SAME_STEP.value; the enum does not exist in gymnasium 0.29 (the fasttd3 extra).
-AUTORESET_SAME_STEP = "SameStep"
 POLICY_OBS_KEY = "policy"
 
 
@@ -55,7 +55,7 @@ class EnvInternals(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
-class EndCauses:
+class EndCauses(vecenv_contract.EndCauses):
     """Why each env's episode ended in one step: one bool tensor of shape (num_envs,) per cause.
 
     Causes overlap (an object can drop in the same step as the demo ends). Only envs that BaseEnv reset are True.

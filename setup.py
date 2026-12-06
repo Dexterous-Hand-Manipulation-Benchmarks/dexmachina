@@ -30,6 +30,7 @@ setup(
     ],
     python_requires=">=3.10",
     install_requires=[
+        "vecenv-contract",
         # "genesis-world @ git+https://github.com/MandiZhao/Genesis.git",        
     ],
     extras_require={

@@ -51,7 +51,11 @@ pip install moviepy==1.0.3
 # this is obtained from: conda export -f dexmachina.yaml
 conda env create -f dexmachina.yaml
 ```
-4. Local install the `dexmachina` package:
+4. Install the shared vec-env contract package (`dexmachina` depends on it; the benchmark repo resolves it from its own path, a standalone install needs this line):
+```
+pip install "git+https://github.com/Dexterous-Hand-Manipulation-Benchmarks/dexhand-bench#subdirectory=packages/vecenv_contract"
+```
+5. Local install the `dexmachina` package:
 ```
 cd dexmachina
 pip install -e .
