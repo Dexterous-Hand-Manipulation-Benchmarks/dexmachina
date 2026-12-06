@@ -4,11 +4,13 @@ The task values are those the FastTD3, REPPO and dexhand-ppo configs used. Every
 `RUN_FIELDS` is a task field and cannot be changed per run.
 """
 
+import math
 from dataclasses import dataclass, fields, replace
 
 from dexmachina.envs.constructors import parse_clip_string
 from dexmachina.envs.spec import EnvSpec
 
+BENCHMARK_BUDGET_ENV_STEPS = 50_000_000
 BENCHMARK_CLIPS = ("box-30-230-s01-01", "mixer-0-150-s01-01")
 
 BENCHMARK_TASK = replace(
@@ -33,7 +35,7 @@ BENCHMARK_TASK = replace(
     upper_ratios=(0.9, 0.9, 1.0),
     lower_ratios=(0.8, 0.8, 1.0),
     curr_schedule="fixed",
-    budget_env_steps=50_000_000,
+    budget_env_steps=BENCHMARK_BUDGET_ENV_STEPS,
     fixed_start_fraction=0.01,
     fixed_zero_fraction=0.6,
     wait_epochs=100,
@@ -44,6 +46,11 @@ BENCHMARK_TASK = replace(
     # A fraction of the resets start at a random demo frame instead of the first one.
     rand_init_ratio=0.02,
 )
+
+
+def interaction_steps(budget_env_steps: int, num_envs: int) -> int:
+    """Vec-env steps a run takes to reach the budget; rounded up, because a run must not stop short of it."""
+    return math.ceil(budget_env_steps / num_envs)
 
 
 @dataclass(frozen=True)
