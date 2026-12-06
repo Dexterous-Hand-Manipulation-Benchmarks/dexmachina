@@ -57,9 +57,11 @@ def load_part_verts(
     obj_name: str,
     device: torch.device,
     num_samples: int = 500,
-    cache_dir: str = "dexmachina/eval/sub_verts",
+    cache_dir: Optional[str] = "dexmachina/eval/sub_verts",
     output_cache: bool = False,
 ) -> Dict[str, torch.Tensor]:
+    if output_cache and cache_dir is None:
+        raise ValueError("output_cache is set but cache_dir is None; pass the directory to cache the vertices in.")
     part_verts = {}
     for part in ["top", "bottom"]:
         if output_cache:
@@ -171,7 +173,7 @@ def compute_for_eval(
     stats_name: str,
     overwrite: bool,
     output_cache: bool,
-    cache_dir: str,
+    cache_dir: Optional[str],
 ):
     eval_data = np.load(eval_path, allow_pickle=True).item()
     demo_states = eval_data["demo_state"]

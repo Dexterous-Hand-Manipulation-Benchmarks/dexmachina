@@ -152,6 +152,8 @@ class DexMachinaVecEnv:
         vec_env.reward_overrides = dict(reward_overrides)
         return vec_env
 
+    # Plain properties that build the Box on each access, so the env matches the shared BoxLike protocol;
+    # they are read once at setup.
     @property
     def single_observation_space(self) -> BoxLike:
         spaces = _gymnasium_spaces()
