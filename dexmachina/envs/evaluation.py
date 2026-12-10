@@ -72,6 +72,10 @@ class StepRecord:
     object_root_pos: FloatArray  # (num_envs, 3)
     object_root_quat: FloatArray  # (num_envs, 4)
     object_joint_pos: FloatArray  # (num_envs, num_joints)
+    # Every DoF of the hand's entity in its own order, what set_dofs_position takes back: a replay renders from these.
+    # Bimanual envs only, like BaseEnv's contact setup: an env without both hands fails here with a KeyError.
+    left_hand_dof_pos: FloatArray  # (num_envs, left hand's num_dofs)
+    right_hand_dof_pos: FloatArray  # (num_envs, right hand's num_dofs)
     add: FloatArray  # (num_envs, len(ADD_PARTS)), metres, columns in ADD_PARTS order
     nan_mask: BoolArray  # (num_envs,), the env's NaN flag before the step's reset
     reset_mask: BoolArray  # (num_envs,), the env was reset at the end of this step
@@ -90,6 +94,8 @@ class Trajectory:
     object_root_pos: FloatArray  # (num_steps, num_envs, 3)
     object_root_quat: FloatArray  # (num_steps, num_envs, 4)
     object_joint_pos: FloatArray  # (num_steps, num_envs, num_joints)
+    left_hand_dof_pos: FloatArray  # (num_steps, num_envs, left hand's num_dofs)
+    right_hand_dof_pos: FloatArray  # (num_steps, num_envs, right hand's num_dofs)
     add: FloatArray  # (num_steps, num_envs, len(ADD_PARTS))
     dropped: BoolArray  # (num_steps, num_envs)
     demo_frame: IntArray  # (num_steps, num_envs)
@@ -160,6 +166,8 @@ class EvalRecorder:
             object_root_pos=np.stack([r.object_root_pos for r in self._records]),
             object_root_quat=np.stack([r.object_root_quat for r in self._records]),
             object_joint_pos=np.stack([r.object_joint_pos for r in self._records]),
+            left_hand_dof_pos=np.stack([r.left_hand_dof_pos for r in self._records]),
+            right_hand_dof_pos=np.stack([r.right_hand_dof_pos for r in self._records]),
             add=np.stack([r.add for r in self._records]),
             dropped=np.stack([r.dropped for r in self._records]),
             demo_frame=np.stack([r.demo_frame for r in self._records]),
@@ -214,11 +222,17 @@ class EvalRecorder:
         record.object_root_pos[nan_env] = np.nan
         record.object_root_quat[nan_env] = np.nan
         record.object_joint_pos[nan_env] = np.nan
+        record.left_hand_dof_pos[nan_env] = np.nan
+        record.right_hand_dof_pos[nan_env] = np.nan
         return record
 
 
+def _all_dofs_position(entity: Any) -> FloatArray:
+    return entity.get_dofs_position().detach().cpu().numpy().astype(np.float64)
+
+
 class _PreResetTap:
-    """Copies the object state and the env's counters inside a step, before the reset overwrites them.
+    """Copies the object and hand state and the env's counters inside a step, before the reset overwrites them.
 
     `BaseEnv.step` computes the ADD right after `_compute_intermediate_values`, so the state read there is the one
     that was scored.
@@ -229,6 +243,8 @@ class _PreResetTap:
         self.root_pos: FloatArray = np.empty(0)
         self.root_quat: FloatArray = np.empty(0)
         self.joint_pos: FloatArray = np.empty(0)
+        self.left_hand_dof_pos: FloatArray = np.empty(0)
+        self.right_hand_dof_pos: FloatArray = np.empty(0)
         self.dropped: BoolArray = np.empty(0, dtype=np.bool_)
         self.episode_length: IntArray = np.empty(0, dtype=np.int64)
         self.nan_mask: BoolArray = np.empty(0, dtype=np.bool_)
@@ -245,6 +261,8 @@ class _PreResetTap:
         self.root_pos = obj.root_pos.detach().cpu().numpy().astype(np.float64)
         self.root_quat = obj.root_quat.detach().cpu().numpy().astype(np.float64)
         self.joint_pos = obj.dof_pos.detach().cpu().numpy().astype(np.float64)
+        self.left_hand_dof_pos = _all_dofs_position(self.env.robots["left"].entity)
+        self.right_hand_dof_pos = _all_dofs_position(self.env.robots["right"].entity)
         # The same test as BaseEnv._get_dones; under is_eval it is a record only, not a reset.
         self.dropped = (obj.root_pos[:, 2] < self.env.table_height).detach().cpu().numpy()
         self.episode_length = self.env.episode_length_buf.detach().cpu().numpy().astype(np.int64)
@@ -285,6 +303,8 @@ def rollout_episode(
                     object_root_pos=tap.root_pos,
                     object_root_quat=tap.root_quat,
                     object_joint_pos=tap.joint_pos,
+                    left_hand_dof_pos=tap.left_hand_dof_pos,
+                    right_hand_dof_pos=tap.right_hand_dof_pos,
                     add=add.astype(np.float64),
                     nan_mask=tap.nan_mask,
                     reset_mask=time_outs.detach().cpu().numpy().copy(),
