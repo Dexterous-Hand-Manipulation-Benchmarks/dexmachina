@@ -41,7 +41,7 @@ def gather_object_state_tensor(demo_data):
     arr = np.concatenate([obj_pos, obj_quat, obj_arti], axis=1)
     return torch.tensor(arr).float()
 
-def eval_one_episode(env, agent, obj_state_tensor, print_rew=False, record_video=False, show_reference=False):
+def eval_one_episode(env, agent, obj_state_tensor, print_rew=False, record_video=False):
     obs = env.reset() 
     if isinstance(obs, dict):
         obs = obs["obs"]
@@ -53,7 +53,6 @@ def eval_one_episode(env, agent, obj_state_tensor, print_rew=False, record_video
     uenv = env.unwrapped
     ep_len = uenv.max_episode_length
     num_envs = uenv.num_envs
-    device = torch.device('cuda:0')
     if record_video:
         uenv.start_recording() 
         uenv.max_video_frames = int(uenv.max_episode_length)
@@ -66,10 +65,6 @@ def eval_one_episode(env, agent, obj_state_tensor, print_rew=False, record_video
             print("Setting eval time obj gains to 0.0")
             obj.set_joint_gains(0.0, 0.0, force_range=0.0)
     assert obj is not None, "No object found in the environment"
-    left_hand = uenv.robots["left"]
-    right_hand = uenv.robots["right"]
-    joint_target_left = left_hand.residual_qpos
-    joint_target_right = right_hand.residual_qpos
     
     eval_data = defaultdict(list)
     num_demo_frames = obj_state_tensor.shape[0]
@@ -83,20 +78,6 @@ def eval_one_episode(env, agent, obj_state_tensor, print_rew=False, record_video
                 actions = agent.get_action(obs, is_deterministic=True) 
                 # The state after step t is paired with demo frame t + 1 (decision 005).
                 demo_state = obj_state_tensor[paired_demo_frame(int(env_step), num_demo_frames)]
-                    
-                if show_reference: # visualize the demo traj and set zero action
-                    obj.set_object_state(
-                        root_pos=state[:, :3][None],
-                        root_quat=state[:, 3:7][None],
-                        joint_qpos=state[:, 7][None],
-                        env_idxs=torch.tensor([1], dtype=torch.int32, device=device),
-                    )
-                    actions[-1, :] = -1.0 
-                    for robot, joints in zip([left_hand, right_hand], [joint_target_left, joint_target_right]):
-                        robot.set_joint_position(
-                            joint_targets=joints[env_step][None],
-                            env_idxs=[1],
-                        ) 
                 obs, rew, dones, infos = env.step(actions) 
                 # Pre-reset state from inside the step: on the last step the env has already reset the object.
                 obj_state = np.concatenate([tap.root_pos, tap.root_quat, tap.joint_pos], axis=-1).astype(np.float32)
@@ -132,7 +113,6 @@ def main():
     parser.add_argument('--checkpoint', '-ck', type=str, default="inspire_hand")
     parser.add_argument('--eval_episodes', '-ne', type=int, default=1)
     parser.add_argument('--print_rew', '-pr', action='store_true')
-    parser.add_argument('--show_reference', '-ref', action='store_true') # if not ture, don't show the retargeted reference
     parser.add_argument('--output_render', '-or', action='store_true') # if not ture, don't show the retargeted reference
     parser.add_argument('--render_dir', '-out', type=str, default="rendered") # if not provided, save in the same folder as the checkpoint
     parser.add_argument('--video_fname', '-of', type=str, default="-eval.mp4") # if not provided, save in the same folder as the checkpoint
@@ -244,7 +224,7 @@ def main():
 
     for eps in range(args.eval_episodes):
         frames, eval_data = eval_one_episode(
-            env, agent, obj_state_tensor, args.print_rew, args.record_video, args.show_reference
+            env, agent, obj_state_tensor, args.print_rew, args.record_video
             )
         ckpt_eval_fname = os.path.join(ckpt_data_folder, f"eval_ep{eps}.npy")
         np.save(ckpt_eval_fname, eval_data)
